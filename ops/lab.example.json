@@ -1,0 +1,13 @@
+{
+  "account": "123456789012",
+  "region": "us-east-1",
+  "name": "mokhber-lab",
+  "bucket": "mokhber-lab-123456789012-news",
+  "domain": "news.example.com",
+  "zone_id": "Z_REPLACE",
+  "certificate_arn": "arn:aws:acm:us-east-1:123456789012:certificate/REPLACE",
+  "secret_arn": "arn:aws:secretsmanager:us-east-1:123456789012:secret:REPLACE",
+  "alert_email": "operator@example.com",
+  "approved_sources": [],
+  "roles": {}
+}

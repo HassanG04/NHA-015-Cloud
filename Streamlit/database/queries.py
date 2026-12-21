@@ -27,7 +27,7 @@ def build_headlines_sql(table, cols):
         if field in col_lookup:
             col_map[field] = col_lookup[field]
         else:
-            col_map[field] = f"NULL AS {field}"
+            col_map[field] = "NULL"
     
     order_col = col_lookup.get("scraped_at", "id")
     
@@ -103,7 +103,7 @@ def normalize_dataframe(df):
     
     # Fill NaNs to prevent UI errors
     df['title'] = df['title'].astype(str).fillna("").replace("nan", "")
-    df['summary'] = df['summary'].astype(str).fillna("").replace("nan", "")
+    df['summary'] = df['summary'].fillna("").astype(str).replace("nan", "")
     df['source'] = df['source'].astype(str).fillna("Unknown")
     df['category'] = df['category'].astype(str).fillna("General")
     df['sentiment'] = df['sentiment'].astype(str).fillna("neutral")

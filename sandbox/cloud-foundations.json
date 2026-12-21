@@ -1,0 +1,775 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Resources": {
+    "Network": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.20.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true
+      }
+    },
+    "Internet": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {}
+    },
+    "Attachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "InternetGatewayId": {
+          "Ref": "Internet"
+        }
+      }
+    },
+    "EdgeTable": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        }
+      }
+    },
+    "PublicRoute": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "EdgeTable"
+        },
+        "GatewayId": {
+          "Ref": "Internet"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0"
+      },
+      "DependsOn": [
+        "Attachment"
+      ]
+    },
+    "PublicA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "CidrBlock": "10.20.0.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "AddressA": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc"
+      },
+      "DependsOn": [
+        "Attachment"
+      ]
+    },
+    "NatA": {
+      "Type": "AWS::EC2::NatGateway",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicA"
+        },
+        "AllocationId": {
+          "Fn::GetAtt": [
+            "AddressA",
+            "AllocationId"
+          ]
+        }
+      }
+    },
+    "TableA": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        }
+      }
+    },
+    "OutboundA": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "TableA"
+        },
+        "NatGatewayId": {
+          "Ref": "NatA"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0"
+      }
+    },
+    "PublicRouteA": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicA"
+        },
+        "RouteTableId": {
+          "Ref": "EdgeTable"
+        }
+      }
+    },
+    "PrivateA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "CidrBlock": "10.20.10.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "PrivateRouteA": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PrivateA"
+        },
+        "RouteTableId": {
+          "Ref": "TableA"
+        }
+      }
+    },
+    "DataA": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "CidrBlock": "10.20.20.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "DataRouteA": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "DataA"
+        },
+        "RouteTableId": {
+          "Ref": "TableA"
+        }
+      }
+    },
+    "PublicB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneB"
+        },
+        "CidrBlock": "10.20.1.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "AddressB": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc"
+      },
+      "DependsOn": [
+        "Attachment"
+      ]
+    },
+    "NatB": {
+      "Type": "AWS::EC2::NatGateway",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicB"
+        },
+        "AllocationId": {
+          "Fn::GetAtt": [
+            "AddressB",
+            "AllocationId"
+          ]
+        }
+      }
+    },
+    "TableB": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        }
+      }
+    },
+    "OutboundB": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "TableB"
+        },
+        "NatGatewayId": {
+          "Ref": "NatB"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0"
+      }
+    },
+    "PublicRouteB": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicB"
+        },
+        "RouteTableId": {
+          "Ref": "EdgeTable"
+        }
+      }
+    },
+    "PrivateB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneB"
+        },
+        "CidrBlock": "10.20.11.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "PrivateRouteB": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PrivateB"
+        },
+        "RouteTableId": {
+          "Ref": "TableB"
+        }
+      }
+    },
+    "DataB": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "AvailabilityZone": {
+          "Ref": "ZoneB"
+        },
+        "CidrBlock": "10.20.21.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "DataRouteB": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "DataB"
+        },
+        "RouteTableId": {
+          "Ref": "TableB"
+        }
+      }
+    },
+    "StoragePath": {
+      "Type": "AWS::EC2::VPCEndpoint",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "ServiceName": "com.amazonaws.us-east-1.s3",
+        "RouteTableIds": [
+          {
+            "Ref": "TableA"
+          },
+          {
+            "Ref": "TableB"
+          }
+        ]
+      }
+    },
+    "Edge": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "Mokhber Edge"
+      }
+    },
+    "Web": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "Mokhber Web"
+      }
+    },
+    "Db": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "GroupDescription": "Mokhber Db"
+      }
+    },
+    "Readers": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Edge"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 80,
+        "ToPort": 80,
+        "CidrIp": "0.0.0.0/0"
+      }
+    },
+    "App": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Web"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 8501,
+        "ToPort": 8501,
+        "SourceSecurityGroupId": {
+          "Ref": "Edge"
+        }
+      }
+    },
+    "Read": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Db"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "SourceSecurityGroupId": {
+          "Ref": "Web"
+        }
+      }
+    },
+    "Streaming": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "Db"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "SourceSecurityGroupId": {
+          "Ref": "Db"
+        }
+      }
+    },
+    "PostgresA": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "Image"
+        },
+        "InstanceType": "t3.small",
+        "IamInstanceProfile": "LabInstanceProfile",
+        "PrivateIpAddress": "10.20.20.10",
+        "SubnetId": {
+          "Ref": "DataA"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "Db"
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeType": "gp2",
+              "VolumeSize": 20,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "MetadataOptions": {
+          "HttpTokens": "required"
+        },
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "#!/bin/bash\nexport BUCKET=",
+                {
+                  "Ref": "Bucket"
+                },
+                "\n",
+                "set -Eeuo pipefail\numask 077\nexport AWS_DEFAULT_REGION=us-east-1\nrole=primary\nretry() {\n  for n in $(seq 1 20); do\n    if \"$@\"; then return 0; fi\n    sleep 6\n  done\n  return 1\n}\nhost=$(hostname)\nreport() {\n  printf '%s\\n' \"$1\" | aws s3 cp - \"s3://$BUCKET/status/$role-$host\" --only-show-errors || true\n}\ntrap 'report \"failed at line $LINENO\"' ERR\nreport starting\nmkdir -p /opt/news\ncd /opt/news\nretry aws s3 cp \"s3://$BUCKET/code/app.tar.gz\" app.tar.gz --only-show-errors\ntar -xzf app.tar.gz\nretry aws s3 cp \"s3://$BUCKET/private/reader\" /root/readpw --only-show-errors\nreadpw=$(cat /root/readpw)\nif [ \"$role\" = web ]; then\n  report dependencies\n  retry dnf install -y python3.11 python3.11-pip\n  python3.11 -m venv /opt/venv\n  retry /opt/venv/bin/pip install --only-binary=:all: -r Streamlit/requirements.txt\n  useradd --system --create-home mokhber\n  chmod -R a+rX /opt/news /opt/venv\n  printf 'RDS_PASSWORD=%s\\n' \"$readpw\" >/etc/mokhber.env\n  cat >/etc/systemd/system/mokhber.service <<'UNIT'\n[Unit]\nAfter=network-online.target\n[Service]\nUser=mokhber\nWorkingDirectory=/opt/news/Streamlit\nEnvironmentFile=/etc/mokhber.env\nEnvironment=RDS_DB=postgres RDS_USER=reader RDS_HOST=10.20.20.10 SANDBOX_HOSTS=10.20.20.10,10.20.21.10\nExecStart=/opt/venv/bin/streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false\nRestart=always\nRestartSec=5\n[Install]\nWantedBy=multi-user.target\nUNIT\n  systemctl daemon-reload\n  systemctl enable --now mokhber\n  retry curl -fsS localhost:8501/_stcore/health\n  report serving\n  exit 0\nfi\nreport database\nretry dnf install -y postgresql15-server postgresql15 openssl\nretry aws s3 cp \"s3://$BUCKET/private/replica\" /root/replpw --only-show-errors\npw=$(cat /root/replpw)\npg=/var/lib/pgsql/data\npsql_local() { runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d postgres \"$@\"; }\ncd /var/lib/pgsql\nif [ \"$role\" = primary ]; then\n  postgresql-setup --initdb\n  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mokhber -keyout \"$pg/server.key\" -out \"$pg/server.crt\"\n  chown postgres:postgres \"$pg\"/server.{key,crt}\n  chmod 600 \"$pg/server.key\"\n  cat >>\"$pg/postgresql.conf\" <<'CONF'\nlisten_addresses='*'\nssl=on\npassword_encryption='scram-sha-256'\nwal_level=replica\nwal_keep_size='256MB'\nhot_standby=on\nsynchronous_commit=remote_apply\nCONF\n  cat >>\"$pg/pg_hba.conf\" <<'HBA'\nhostssl replication replicator 10.20.21.10/32 scram-sha-256\nhostssl postgres reader 10.20.10.0/23 scram-sha-256\nHBA\n  systemctl enable --now postgresql\n  psql_local <<SQL\nCREATE ROLE reader LOGIN PASSWORD '$readpw';\nCREATE ROLE replicator REPLICATION LOGIN PASSWORD '$pw';\nCREATE TABLE news(id serial PRIMARY KEY,source text,language text,category text,title text,url text UNIQUE,summary text,image_url text,published_date text,scraped_at text,sentiment text,inserted_at timestamptz DEFAULT now());\nGRANT SELECT ON news TO reader;\nCREATE TABLE proof(id text PRIMARY KEY,created timestamptz DEFAULT now());\nGRANT SELECT ON proof TO reader;\nSQL\n  report waiting-for-standby\n  for n in $(seq 1 120); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM pg_stat_replication WHERE state='streaming'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  echo \"synchronous_standby_names='*'\" >> \"$pg/postgresql.conf\"\n  psql_local -c 'SELECT pg_reload_conf()'\n  sleep 2\n  timeout 120 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -c \"INSERT INTO proof VALUES ('mokhber-replicated')\"\n  report synchronous\nelse\n  report waiting-for-primary\n  install -d -o postgres -g postgres -m 700 \"$pg\"\n  printf '10.20.20.10:5432:replication:replicator:%s\\n' \"$pw\" > /var/lib/pgsql/.pgpass\n  chown postgres:postgres /var/lib/pgsql/.pgpass\n  chmod 600 /var/lib/pgsql/.pgpass\n  for n in $(seq 1 100); do\n    if runuser -u postgres -- pg_basebackup -d 'host=10.20.20.10 user=replicator sslmode=require connect_timeout=3' -w -D \"$pg\" -R -X stream; then break; fi\n    sleep 5\n  done\n  test -f \"$pg/standby.signal\"\n  systemctl enable --now postgresql\n  for n in $(seq 1 90); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM proof WHERE id='mokhber-replicated'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  test \"$(psql_local -Atc \"SELECT count(*) FROM proof\")\" = 1\n  report replicated\nfi\ncat >/etc/systemd/system/news-import.service <<UNIT\n[Service]\nType=oneshot\nEnvironment=BUCKET=$BUCKET AWS_DEFAULT_REGION=us-east-1\nExecStart=/usr/bin/python3 /opt/news/feed.py\nUNIT\ncat >/etc/systemd/system/news-import.timer <<'UNIT'\n[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=15min\n[Install]\nWantedBy=timers.target\nUNIT\nsystemctl daemon-reload\nsystemctl enable --now news-import.timer\n\n"
+              ]
+            ]
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "Mokhber-PG-A"
+          }
+        ]
+      },
+      "DependsOn": [
+        "OutboundA",
+        "PublicRoute",
+        "StoragePath",
+        "DataRouteA",
+        "Streaming"
+      ]
+    },
+    "PostgresB": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "Image"
+        },
+        "InstanceType": "t3.small",
+        "IamInstanceProfile": "LabInstanceProfile",
+        "PrivateIpAddress": "10.20.21.10",
+        "SubnetId": {
+          "Ref": "DataB"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "Db"
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeType": "gp2",
+              "VolumeSize": 20,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "MetadataOptions": {
+          "HttpTokens": "required"
+        },
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "#!/bin/bash\nexport BUCKET=",
+                {
+                  "Ref": "Bucket"
+                },
+                "\n",
+                "set -Eeuo pipefail\numask 077\nexport AWS_DEFAULT_REGION=us-east-1\nrole=standby\nretry() {\n  for n in $(seq 1 20); do\n    if \"$@\"; then return 0; fi\n    sleep 6\n  done\n  return 1\n}\nhost=$(hostname)\nreport() {\n  printf '%s\\n' \"$1\" | aws s3 cp - \"s3://$BUCKET/status/$role-$host\" --only-show-errors || true\n}\ntrap 'report \"failed at line $LINENO\"' ERR\nreport starting\nmkdir -p /opt/news\ncd /opt/news\nretry aws s3 cp \"s3://$BUCKET/code/app.tar.gz\" app.tar.gz --only-show-errors\ntar -xzf app.tar.gz\nretry aws s3 cp \"s3://$BUCKET/private/reader\" /root/readpw --only-show-errors\nreadpw=$(cat /root/readpw)\nif [ \"$role\" = web ]; then\n  report dependencies\n  retry dnf install -y python3.11 python3.11-pip\n  python3.11 -m venv /opt/venv\n  retry /opt/venv/bin/pip install --only-binary=:all: -r Streamlit/requirements.txt\n  useradd --system --create-home mokhber\n  chmod -R a+rX /opt/news /opt/venv\n  printf 'RDS_PASSWORD=%s\\n' \"$readpw\" >/etc/mokhber.env\n  cat >/etc/systemd/system/mokhber.service <<'UNIT'\n[Unit]\nAfter=network-online.target\n[Service]\nUser=mokhber\nWorkingDirectory=/opt/news/Streamlit\nEnvironmentFile=/etc/mokhber.env\nEnvironment=RDS_DB=postgres RDS_USER=reader RDS_HOST=10.20.20.10 SANDBOX_HOSTS=10.20.20.10,10.20.21.10\nExecStart=/opt/venv/bin/streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false\nRestart=always\nRestartSec=5\n[Install]\nWantedBy=multi-user.target\nUNIT\n  systemctl daemon-reload\n  systemctl enable --now mokhber\n  retry curl -fsS localhost:8501/_stcore/health\n  report serving\n  exit 0\nfi\nreport database\nretry dnf install -y postgresql15-server postgresql15 openssl\nretry aws s3 cp \"s3://$BUCKET/private/replica\" /root/replpw --only-show-errors\npw=$(cat /root/replpw)\npg=/var/lib/pgsql/data\npsql_local() { runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d postgres \"$@\"; }\ncd /var/lib/pgsql\nif [ \"$role\" = primary ]; then\n  postgresql-setup --initdb\n  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mokhber -keyout \"$pg/server.key\" -out \"$pg/server.crt\"\n  chown postgres:postgres \"$pg\"/server.{key,crt}\n  chmod 600 \"$pg/server.key\"\n  cat >>\"$pg/postgresql.conf\" <<'CONF'\nlisten_addresses='*'\nssl=on\npassword_encryption='scram-sha-256'\nwal_level=replica\nwal_keep_size='256MB'\nhot_standby=on\nsynchronous_commit=remote_apply\nCONF\n  cat >>\"$pg/pg_hba.conf\" <<'HBA'\nhostssl replication replicator 10.20.21.10/32 scram-sha-256\nhostssl postgres reader 10.20.10.0/23 scram-sha-256\nHBA\n  systemctl enable --now postgresql\n  psql_local <<SQL\nCREATE ROLE reader LOGIN PASSWORD '$readpw';\nCREATE ROLE replicator REPLICATION LOGIN PASSWORD '$pw';\nCREATE TABLE news(id serial PRIMARY KEY,source text,language text,category text,title text,url text UNIQUE,summary text,image_url text,published_date text,scraped_at text,sentiment text,inserted_at timestamptz DEFAULT now());\nGRANT SELECT ON news TO reader;\nCREATE TABLE proof(id text PRIMARY KEY,created timestamptz DEFAULT now());\nGRANT SELECT ON proof TO reader;\nSQL\n  report waiting-for-standby\n  for n in $(seq 1 120); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM pg_stat_replication WHERE state='streaming'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  echo \"synchronous_standby_names='*'\" >> \"$pg/postgresql.conf\"\n  psql_local -c 'SELECT pg_reload_conf()'\n  sleep 2\n  timeout 120 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -c \"INSERT INTO proof VALUES ('mokhber-replicated')\"\n  report synchronous\nelse\n  report waiting-for-primary\n  install -d -o postgres -g postgres -m 700 \"$pg\"\n  printf '10.20.20.10:5432:replication:replicator:%s\\n' \"$pw\" > /var/lib/pgsql/.pgpass\n  chown postgres:postgres /var/lib/pgsql/.pgpass\n  chmod 600 /var/lib/pgsql/.pgpass\n  for n in $(seq 1 100); do\n    if runuser -u postgres -- pg_basebackup -d 'host=10.20.20.10 user=replicator sslmode=require connect_timeout=3' -w -D \"$pg\" -R -X stream; then break; fi\n    sleep 5\n  done\n  test -f \"$pg/standby.signal\"\n  systemctl enable --now postgresql\n  for n in $(seq 1 90); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM proof WHERE id='mokhber-replicated'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  test \"$(psql_local -Atc \"SELECT count(*) FROM proof\")\" = 1\n  report replicated\nfi\ncat >/etc/systemd/system/news-import.service <<UNIT\n[Service]\nType=oneshot\nEnvironment=BUCKET=$BUCKET AWS_DEFAULT_REGION=us-east-1\nExecStart=/usr/bin/python3 /opt/news/feed.py\nUNIT\ncat >/etc/systemd/system/news-import.timer <<'UNIT'\n[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=15min\n[Install]\nWantedBy=timers.target\nUNIT\nsystemctl daemon-reload\nsystemctl enable --now news-import.timer\n\n"
+              ]
+            ]
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "Mokhber-PG-B"
+          }
+        ]
+      },
+      "DependsOn": [
+        "OutboundB",
+        "PublicRoute",
+        "StoragePath",
+        "DataRouteB",
+        "Streaming"
+      ]
+    },
+    "LoadBalancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "Scheme": "internet-facing",
+        "Type": "application",
+        "Subnets": [
+          {
+            "Ref": "PublicA"
+          },
+          {
+            "Ref": "PublicB"
+          }
+        ],
+        "SecurityGroups": [
+          {
+            "Ref": "Edge"
+          }
+        ],
+        "LoadBalancerAttributes": [
+          {
+            "Key": "idle_timeout.timeout_seconds",
+            "Value": "300"
+          }
+        ]
+      },
+      "DependsOn": [
+        "Attachment",
+        "PublicRoute"
+      ]
+    },
+    "Targets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Network"
+        },
+        "Protocol": "HTTP",
+        "Port": 8501,
+        "HealthCheckPath": "/_stcore/health",
+        "HealthCheckIntervalSeconds": 15,
+        "HealthyThresholdCount": 2,
+        "TargetGroupAttributes": [
+          {
+            "Key": "stickiness.enabled",
+            "Value": "true"
+          },
+          {
+            "Key": "deregistration_delay.timeout_seconds",
+            "Value": "15"
+          }
+        ]
+      }
+    },
+    "Http": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "LoadBalancerArn": {
+          "Ref": "LoadBalancer"
+        },
+        "Protocol": "HTTP",
+        "Port": 80,
+        "DefaultActions": [
+          {
+            "Type": "forward",
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      }
+    },
+    "Launch": {
+      "Type": "AWS::EC2::LaunchTemplate",
+      "Properties": {
+        "LaunchTemplateData": {
+          "ImageId": {
+            "Ref": "Image"
+          },
+          "InstanceType": "t3.small",
+          "IamInstanceProfile": {
+            "Name": "LabInstanceProfile"
+          },
+          "NetworkInterfaces": [
+            {
+              "DeviceIndex": 0,
+              "AssociatePublicIpAddress": false,
+              "Groups": [
+                {
+                  "Ref": "Web"
+                }
+              ]
+            }
+          ],
+          "MetadataOptions": {
+            "HttpTokens": "required"
+          },
+          "BlockDeviceMappings": [
+            {
+              "DeviceName": "/dev/xvda",
+              "Ebs": {
+                "VolumeType": "gp2",
+                "VolumeSize": 20,
+                "DeleteOnTermination": true
+              }
+            }
+          ],
+          "UserData": {
+            "Fn::Base64": {
+              "Fn::Join": [
+                "",
+                [
+                  "#!/bin/bash\nexport BUCKET=",
+                  {
+                    "Ref": "Bucket"
+                  },
+                  "\n",
+                  "set -Eeuo pipefail\numask 077\nexport AWS_DEFAULT_REGION=us-east-1\nrole=web\nretry() {\n  for n in $(seq 1 20); do\n    if \"$@\"; then return 0; fi\n    sleep 6\n  done\n  return 1\n}\nhost=$(hostname)\nreport() {\n  printf '%s\\n' \"$1\" | aws s3 cp - \"s3://$BUCKET/status/$role-$host\" --only-show-errors || true\n}\ntrap 'report \"failed at line $LINENO\"' ERR\nreport starting\nmkdir -p /opt/news\ncd /opt/news\nretry aws s3 cp \"s3://$BUCKET/code/app.tar.gz\" app.tar.gz --only-show-errors\ntar -xzf app.tar.gz\nretry aws s3 cp \"s3://$BUCKET/private/reader\" /root/readpw --only-show-errors\nreadpw=$(cat /root/readpw)\nif [ \"$role\" = web ]; then\n  report dependencies\n  retry dnf install -y python3.11 python3.11-pip\n  python3.11 -m venv /opt/venv\n  retry /opt/venv/bin/pip install --only-binary=:all: -r Streamlit/requirements.txt\n  useradd --system --create-home mokhber\n  chmod -R a+rX /opt/news /opt/venv\n  printf 'RDS_PASSWORD=%s\\n' \"$readpw\" >/etc/mokhber.env\n  cat >/etc/systemd/system/mokhber.service <<'UNIT'\n[Unit]\nAfter=network-online.target\n[Service]\nUser=mokhber\nWorkingDirectory=/opt/news/Streamlit\nEnvironmentFile=/etc/mokhber.env\nEnvironment=RDS_DB=postgres RDS_USER=reader RDS_HOST=10.20.20.10 SANDBOX_HOSTS=10.20.20.10,10.20.21.10\nExecStart=/opt/venv/bin/streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false\nRestart=always\nRestartSec=5\n[Install]\nWantedBy=multi-user.target\nUNIT\n  systemctl daemon-reload\n  systemctl enable --now mokhber\n  retry curl -fsS localhost:8501/_stcore/health\n  report serving\n  exit 0\nfi\nreport database\nretry dnf install -y postgresql15-server postgresql15 openssl\nretry aws s3 cp \"s3://$BUCKET/private/replica\" /root/replpw --only-show-errors\npw=$(cat /root/replpw)\npg=/var/lib/pgsql/data\npsql_local() { runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d postgres \"$@\"; }\ncd /var/lib/pgsql\nif [ \"$role\" = primary ]; then\n  postgresql-setup --initdb\n  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mokhber -keyout \"$pg/server.key\" -out \"$pg/server.crt\"\n  chown postgres:postgres \"$pg\"/server.{key,crt}\n  chmod 600 \"$pg/server.key\"\n  cat >>\"$pg/postgresql.conf\" <<'CONF'\nlisten_addresses='*'\nssl=on\npassword_encryption='scram-sha-256'\nwal_level=replica\nwal_keep_size='256MB'\nhot_standby=on\nsynchronous_commit=remote_apply\nCONF\n  cat >>\"$pg/pg_hba.conf\" <<'HBA'\nhostssl replication replicator 10.20.21.10/32 scram-sha-256\nhostssl postgres reader 10.20.10.0/23 scram-sha-256\nHBA\n  systemctl enable --now postgresql\n  psql_local <<SQL\nCREATE ROLE reader LOGIN PASSWORD '$readpw';\nCREATE ROLE replicator REPLICATION LOGIN PASSWORD '$pw';\nCREATE TABLE news(id serial PRIMARY KEY,source text,language text,category text,title text,url text UNIQUE,summary text,image_url text,published_date text,scraped_at text,sentiment text,inserted_at timestamptz DEFAULT now());\nGRANT SELECT ON news TO reader;\nCREATE TABLE proof(id text PRIMARY KEY,created timestamptz DEFAULT now());\nGRANT SELECT ON proof TO reader;\nSQL\n  report waiting-for-standby\n  for n in $(seq 1 120); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM pg_stat_replication WHERE state='streaming'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  echo \"synchronous_standby_names='*'\" >> \"$pg/postgresql.conf\"\n  psql_local -c 'SELECT pg_reload_conf()'\n  sleep 2\n  timeout 120 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -c \"INSERT INTO proof VALUES ('mokhber-replicated')\"\n  report synchronous\nelse\n  report waiting-for-primary\n  install -d -o postgres -g postgres -m 700 \"$pg\"\n  printf '10.20.20.10:5432:replication:replicator:%s\\n' \"$pw\" > /var/lib/pgsql/.pgpass\n  chown postgres:postgres /var/lib/pgsql/.pgpass\n  chmod 600 /var/lib/pgsql/.pgpass\n  for n in $(seq 1 100); do\n    if runuser -u postgres -- pg_basebackup -d 'host=10.20.20.10 user=replicator sslmode=require connect_timeout=3' -w -D \"$pg\" -R -X stream; then break; fi\n    sleep 5\n  done\n  test -f \"$pg/standby.signal\"\n  systemctl enable --now postgresql\n  for n in $(seq 1 90); do\n    if [ \"$(psql_local -Atc \"SELECT count(*) FROM proof WHERE id='mokhber-replicated'\")\" = 1 ]; then break; fi\n    sleep 5\n  done\n  test \"$(psql_local -Atc \"SELECT count(*) FROM proof\")\" = 1\n  report replicated\nfi\ncat >/etc/systemd/system/news-import.service <<UNIT\n[Service]\nType=oneshot\nEnvironment=BUCKET=$BUCKET AWS_DEFAULT_REGION=us-east-1\nExecStart=/usr/bin/python3 /opt/news/feed.py\nUNIT\ncat >/etc/systemd/system/news-import.timer <<'UNIT'\n[Timer]\nOnActiveSec=10s\nOnUnitActiveSec=15min\n[Install]\nWantedBy=timers.target\nUNIT\nsystemctl daemon-reload\nsystemctl enable --now news-import.timer\n\n"
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "Fleet": {
+      "Type": "AWS::AutoScaling::AutoScalingGroup",
+      "Properties": {
+        "MinSize": "2",
+        "DesiredCapacity": "2",
+        "MaxSize": "4",
+        "HealthCheckType": "ELB",
+        "HealthCheckGracePeriod": 900,
+        "VPCZoneIdentifier": [
+          {
+            "Ref": "PrivateA"
+          },
+          {
+            "Ref": "PrivateB"
+          }
+        ],
+        "TargetGroupARNs": [
+          {
+            "Ref": "Targets"
+          }
+        ],
+        "LaunchTemplate": {
+          "LaunchTemplateId": {
+            "Ref": "Launch"
+          },
+          "Version": {
+            "Fn::GetAtt": [
+              "Launch",
+              "LatestVersionNumber"
+            ]
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "Mokhber-Web",
+            "PropagateAtLaunch": true
+          }
+        ]
+      },
+      "DependsOn": [
+        "OutboundA",
+        "OutboundB",
+        "Http",
+        "StoragePath",
+        "PrivateRouteA",
+        "PrivateRouteB"
+      ]
+    },
+    "Growth": {
+      "Type": "AWS::AutoScaling::ScalingPolicy",
+      "Properties": {
+        "AutoScalingGroupName": {
+          "Ref": "Fleet"
+        },
+        "PolicyType": "TargetTrackingScaling",
+        "EstimatedInstanceWarmup": 300,
+        "TargetTrackingConfiguration": {
+          "TargetValue": 55,
+          "PredefinedMetricSpecification": {
+            "PredefinedMetricType": "ASGAverageCPUUtilization"
+          }
+        }
+      }
+    },
+    "Traffic": {
+      "Type": "AWS::AutoScaling::ScalingPolicy",
+      "Properties": {
+        "AutoScalingGroupName": {
+          "Ref": "Fleet"
+        },
+        "PolicyType": "TargetTrackingScaling",
+        "EstimatedInstanceWarmup": 300,
+        "TargetTrackingConfiguration": {
+          "TargetValue": 25,
+          "PredefinedMetricSpecification": {
+            "PredefinedMetricType": "ALBRequestCountPerTarget",
+            "ResourceLabel": {
+              "Fn::Join": [
+                "/",
+                [
+                  {
+                    "Fn::GetAtt": [
+                      "LoadBalancer",
+                      "LoadBalancerFullName"
+                    ]
+                  },
+                  {
+                    "Fn::GetAtt": [
+                      "Targets",
+                      "TargetGroupFullName"
+                    ]
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "Parameters": {
+    "ZoneA": {
+      "Type": "String"
+    },
+    "ZoneB": {
+      "Type": "String"
+    },
+    "Image": {
+      "Type": "AWS::EC2::Image::Id"
+    },
+    "Bucket": {
+      "Type": "String"
+    }
+  },
+  "Outputs": {
+    "URL": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "http://",
+            {
+              "Fn::GetAtt": [
+                "LoadBalancer",
+                "DNSName"
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    "Targets": {
+      "Value": {
+        "Ref": "Targets"
+      }
+    },
+    "Group": {
+      "Value": {
+        "Ref": "Fleet"
+      }
+    },
+    "Primary": {
+      "Value": {
+        "Ref": "PostgresA"
+      }
+    },
+    "Standby": {
+      "Value": {
+        "Ref": "PostgresB"
+      }
+    }
+  }
+}

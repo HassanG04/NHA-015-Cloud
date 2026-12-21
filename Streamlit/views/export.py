@@ -1,37 +1,16 @@
-"""
-Export page - data download capabilities
-"""
+"""Exports are served exclusively behind the verified HTTPS listener."""
+import os
+from urllib.parse import urlencode
 import streamlit as st
 
 
 def render_export(df):
-    """Render export and reports page"""
-    st.markdown("### 💾 Data Export")
-    
-    if df.empty:
-        st.info("No data to export.")
+    st.subheader("Download processed news")
+    origin = os.getenv("PUBLIC_ORIGIN")
+    if not origin or "id" not in df or df.empty:
+        st.info("No exports available.")
         return
-    
-    st.success(f"Ready to export {len(df)} records.")
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        csv = df.to_csv(index=False).encode('utf-8')
-        st.download_button(
-            "📥 Download CSV",
-            csv,
-            "mokhber_data.csv",
-            "text/csv",
-            key='download-csv'
-        )
-    
-    with col2:
-        json_str = df.to_json(orient='records', force_ascii=False, indent=2)
-        st.download_button(
-            "📥 Download JSON",
-            json_str,
-            "mokhber_data.json",
-            "application/json",
-            key='download-json'
-        )
+    st.caption("Sign in with a verified email. Up to 250 filtered articles from approved publishers.")
+    ids = ",".join(str(int(i)) for i in df.id.dropna().head(250))
+    for fmt in ("csv", "json"):
+        st.link_button(f"Download {fmt.upper()}", f"{origin}/exports/{fmt}?" + urlencode({"ids": ids}))

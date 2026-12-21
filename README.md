@@ -1,5 +1,15 @@
 # 🦅 Mokhber Intelligence Platform
 
+**Cloud Foundations sandbox** · [Deployment guide](sandbox/README.md) · [Live test results](sandbox/EVIDENCE.md) · [CloudShell bundle](sandbox/mokhber-lab.tar.gz) · [Editable diagram](architecture/Cloud-Foundations.drawio) · [PDF](architecture/Cloud-Foundations.pdf)
+
+![Mokhber in the Cloud Foundations sandbox](architecture/Cloud-Foundations.png)
+
+The sandbox uses EC2 Auto Scaling and a replicated PostgreSQL pair. It collects public RSS headlines in Arabic and English every 15 minutes. The separate [Fargate design](AWS-LAB.md) targets an unrestricted account.
+
+## Original platform
+
+The following project overview describes the original full platform. The temporary classroom deployment omits Gemini scoring, user accounts and dataset exports.
+
 <div align="center">
 
 ![Mokhber Logo](media/logo.png)

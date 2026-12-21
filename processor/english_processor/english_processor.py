@@ -68,97 +68,6 @@ def normalize_date(dt_str):
     except:
         return None
 
-def list_scraper_subfolders(prefix):
-    folders = []
-    paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix, Delimiter="/"):
-        for cp in page.get("CommonPrefixes", []):
-            folders.append(cp["Prefix"].replace(prefix, "").strip("/"))
-    return folders
-
-def list_json_files(prefix):
-    files = []
-    paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
-        for obj in page.get("Contents", []):
-            if obj["Key"].endswith(".json") and "seen" not in obj["Key"].lower():
-                files.append({"Key": obj["Key"], "LastModified": obj["LastModified"]})
-    return files
-
-def load_raw_articles():
-    articles = []
-    folders = list_scraper_subfolders(RAW_PREFIX)
-    logger.info(f"Scrapers found: {folders}")
-    
-    for folder in folders:
-        prefix = f"{RAW_PREFIX}{folder}/"
-        files = list_json_files(prefix)
-        if not files: continue
-        
-        files.sort(key=lambda x: x["LastModified"], reverse=True)
-        latest = files[0]["Key"]
-        
-        logger.info(f"Reading: {latest}")
-        raw = s3.get_object(Bucket=BUCKET, Key=latest)
-        try:
-            data = json.loads(raw["Body"].read())
-            
-            # Handle dict (single item) vs list (multiple items)
-            items = data if isinstance(data, list) else [data]
-            
-            for a in items:
-                if "full_text" in a or "summary" in a:
-                    # Normalize dates immediately
-                    a["published_date"] = normalize_date(a.get("published_date"))
-                    a["scraped_at"] = normalize_date(a.get("scraped_at"))
-                    articles.append(a)
-        except Exception as e:
-            logger.error(f"Error reading {latest}: {e}")
-            continue
-            
-    return articles
-
-def load_seen_links():
-    try:
-        obj = s3.get_object(Bucket=BUCKET, Key=SEEN_LINKS_KEY)
-        return set(json.loads(obj["Body"].read().decode()))
-    except: return set()
-
-def save_seen_links(seen):
-    s3.put_object(Bucket=BUCKET, Key=SEEN_LINKS_KEY, Body=json.dumps(list(seen)), ContentType="application/json")
-
-def save_to_s3(articles):
-    ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    key = f"{OUT_PREFIX}processed_english_{ts}.json"
-    s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps(articles), ContentType="application/json")
-    logger.info(f"Saved {len(articles)} items to {key}")
-
-# ===============================
-# DEDUPLICATION (TF-IDF)
-# ===============================
-def deduplicate_articles(articles, threshold=0.85):
-    if len(articles) <= 1: return articles
-    
-    # Use title + summary for dedupe signature
-    texts = [(a.get("title") or "") + " " + (a.get("summary") or "") for a in articles]
-    
-    try:
-        vectors = TfidfVectorizer().fit_transform(texts)
-        sim_matrix = cosine_similarity(vectors)
-        keep = []
-        removed = set()
-        for i in range(len(articles)):
-            if i in removed: continue
-            keep.append(articles[i])
-            for j in range(i + 1, len(articles)):
-                if sim_matrix[i][j] >= threshold: removed.add(j)
-        logger.info(f"Deduplication removed {len(removed)} items.")
-        return keep
-    except: return articles
-
-# ===============================
-# AI ENRICHMENT (LOCAL QWEN)
-# ===============================
 def enrich_article(article):
     # Prefer full text, fallback to summary
     text_source = article.get("full_text") or article.get("summary") or ""
@@ -206,7 +115,7 @@ Text:
             
         # Fallback if AI returns original text as summary (rare hallucination)
         if not summary or len(summary) < 10:
-             summary = text_source[:300] + "..."
+             return "", "Neutral"
             
         return summary, sentiment
     except Exception as e:
@@ -216,34 +125,10 @@ Text:
 # ===============================
 # MAIN 
 # ===============================
-def main():
-    logger.info("Starting English Pipeline...")
-    
-    articles = load_raw_articles()
-    seen = load_seen_links()
-    
-    new_arts = [a for a in articles if a.get("url") not in seen]
-    logger.info(f"New articles: {len(new_arts)}")
-    
-    if not new_arts: return
-
-    new_arts = deduplicate_articles(new_arts)
-    
-    enriched = []
-    for i, a in enumerate(new_arts):
-        logger.info(f"Enriching {i+1}/{len(new_arts)}... ({a.get('source')})")
-        summary, sentiment = enrich_article(a)
-        a["summary"] = summary
-        a["sentiment"] = sentiment
-        enriched.append(a)
-    
-    save_to_s3(enriched)
-    
-    for a in enriched:
-        if a.get("url"): seen.add(a["url"])
-    
-    save_seen_links(seen)
-    logger.info("Pipeline Finished.")
+def normalize(row):
+    row["published_date"] = normalize_date(row.get("published_date"))
+    row["scraped_at"] = normalize_date(row.get("scraped_at"))
 
 if __name__ == "__main__":
-    main()
+    from batches import process
+    process(s3, BUCKET, "english", normalize, enrich_article, int(os.getenv("MAX_ENGLISH_ARTICLES", "10")))

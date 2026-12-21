@@ -1,4 +1,5 @@
 import os
+import uuid
 import time
 import json
 import random
@@ -76,27 +77,17 @@ def init_s3():
 def load_seen_links(s3):
     try:
         obj = s3.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY)
-        links = json.loads(obj["Body"].read().decode("utf-8"))
-        return set(links)
-    except:
-        return set()
+        return set(json.loads(obj["Body"].read())), {"IfMatch": obj["ETag"]}
+    except s3.exceptions.NoSuchKey:
+        return set(), {"IfNoneMatch": "*"}
 
 
-def save_seen_links(s3, seen):
-    try:
-        s3.put_object(
-            Bucket=AWS_BUCKET_NAME,
-            Key=S3_SEEN_LINKS_KEY,
-            Body=json.dumps(list(seen), ensure_ascii=False, indent=2),
-            ContentType="application/json"
-        )
-    except Exception as e:
-        logger.error(f"Failed to save seen links: {e}")
+def save_seen_links(s3, seen, write_guard):
+    # Never overwrite another run's progress if a collector overlaps this one.
+    s3.put_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY, **write_guard,
+                  Body=json.dumps(sorted(seen)).encode(), ContentType="application/json")
 
 
-# ======================================================
-# SELENIUM DRIVER
-# ======================================================
 def init_driver():
     options = Options()
     options.add_argument("--headless=new")
@@ -304,7 +295,7 @@ def scrape_section(driver, name, url, seen):
 def main():
     logger.info("Youm7 scraper starting...")
     s3 = init_s3()
-    seen = load_seen_links(s3)
+    seen, write_guard = load_seen_links(s3)
 
     driver = init_driver()
     all_articles = []
@@ -320,7 +311,7 @@ def main():
 
     if all_articles:
         ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-        key = f"{S3_PREFIX}youm7_{ts}.json"
+        key = f"{S3_PREFIX}youm7_{ts}_{uuid.uuid4().hex}.json"
 
         try:
             s3.put_object(
@@ -329,10 +320,10 @@ def main():
                 Body=json.dumps(all_articles, ensure_ascii=False, indent=2),
                 ContentType="application/json"
             )
-            save_seen_links(s3, seen)
+            save_seen_links(s3, seen, write_guard)
             logger.info(f"Pipeline SUCCESS. Uploaded {len(all_articles)} articles to {key}")
         except Exception as e:
-            logger.error(f"Upload failed: {e}")
+            raise RuntimeError("Upload failed") from e
     else:
         logger.info("NO NEW ARTICLES SCRAPED.")
 

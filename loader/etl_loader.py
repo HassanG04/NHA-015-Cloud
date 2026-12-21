@@ -48,7 +48,7 @@ def get_pg_conn(register_vec=True):
         port=PG_PORT,
         user=PG_USER,
         password=PG_PASSWORD,
-        database=PG_DB
+        database=PG_DB, sslmode='require', connect_timeout=8
     )
     
     if register_vec:
@@ -59,59 +59,6 @@ def get_pg_conn(register_vec=True):
     
     return conn
 
-def ensure_table_exists():
-    conn = get_pg_conn(register_vec=False)
-    cur = conn.cursor()
-    
-     
-    logger.info("Enabling 'vector' extension...")
-    cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
-    conn.commit()
-
-    
-    register_vector(conn)
-    
-    
-    create_sql = """
-    CREATE TABLE IF NOT EXISTS news (
-        id SERIAL PRIMARY KEY,
-        source TEXT,
-        language TEXT,
-        category TEXT,
-        title TEXT,
-        url TEXT UNIQUE,
-        summary TEXT,
-        full_text TEXT,
-        image_url TEXT,
-        published_date TEXT,
-        scraped_at TEXT,
-        sentiment TEXT,
-        embedding vector(384),
-        inserted_at TIMESTAMP DEFAULT NOW()
-    );
-    """
-    cur.execute(create_sql)
-
-    
-    try:
-        cur.execute("ALTER TABLE news ADD COLUMN IF NOT EXISTS embedding vector(384);")
-    except Exception as e:
-        conn.rollback()
-        logger.warning(f"Migration notice: {e}")
-    
-    
-    try:
-        cur.execute("CREATE INDEX IF NOT EXISTS news_embedding_idx ON news USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);")
-    except:
-        conn.rollback()
-
-    conn.commit()
-    cur.close()
-    conn.close()
-
-# -------------------------------------------------
-# SEMANTIC CHECK
-# -------------------------------------------------
 def is_semantically_unique(cursor, vector, title):
     sql = """
     SELECT title, 1 - (embedding <=> %s) as similarity
@@ -131,24 +78,13 @@ def is_semantically_unique(cursor, vector, title):
                 logger.info(f"🚫 Duplicate (Sim: {similarity:.2f}): '{title[:30]}...'")
                 return False 
     except Exception as e:
-        logger.warning(f"Vector search failed (Skipping dedupe): {e}")
-        return True # Assume unique if DB error to avoid data loss
+        raise RuntimeError("Vector query failed, retry the batch") from e
 
     return True 
 
 # -------------------------------------------------
 # READERS
 # -------------------------------------------------
-def get_latest_processed(prefix):
-    objs = s3.list_objects_v2(Bucket=S3_BUCKET, Prefix=prefix)
-    if "Contents" not in objs: return None
-
-    files = [f for f in objs["Contents"] if f["Key"].endswith(".json") and "seen_links" not in f["Key"]]
-    if not files: return None
-
-    files.sort(key=lambda x: x["LastModified"], reverse=True)
-    return files[0]["Key"]
-
 def load_json_from_s3(key):
     obj = s3.get_object(Bucket=S3_BUCKET, Key=key)
     return json.loads(obj["Body"].read().decode("utf-8"))
@@ -156,7 +92,7 @@ def load_json_from_s3(key):
 # -------------------------------------------------
 # INSERT LOOP
 # -------------------------------------------------
-def process_and_insert(rows):
+def process_and_insert(rows, key):
     if not rows: return
     logger.info(f"Processing {len(rows)} articles...")
 
@@ -164,6 +100,10 @@ def process_and_insert(rows):
     conn = get_pg_conn(register_vec=True)
     cur = conn.cursor()
 
+    cur.execute("INSERT INTO loaded_batches(object_key) VALUES (%s) ON CONFLICT DO NOTHING RETURNING object_key", (key,))
+    if not cur.fetchone():
+        conn.close()
+        return
     inserted = 0
     skipped = 0
 
@@ -193,6 +133,7 @@ def process_and_insert(rows):
             image_url, published_date, scraped_at, sentiment, embedding
         )
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (url) DO NOTHING
         """
         cur.execute(sql, (
             row.get("source"),
@@ -208,7 +149,7 @@ def process_and_insert(rows):
             row.get("sentiment"),
             vector
         ))
-        inserted += 1
+        inserted += cur.rowcount
 
     conn.commit()
     cur.close()
@@ -221,26 +162,19 @@ def process_and_insert(rows):
 # -------------------------------------------------
 def run_etl():
     logger.info("Starting Smart ETL...")
-    ensure_table_exists()
+    with get_pg_conn(register_vec=False) as db, db.cursor() as cur:
+        cur.execute("SELECT object_key FROM loaded_batches")
+        loaded = {row[0] for row in cur.fetchall()}
+    db.close()
+    for language in ("arabic", "english"):
+        pages = s3.get_paginator("list_objects_v2").paginate(
+            Bucket=S3_BUCKET, Prefix=f"processed/{language}/batches/")
+        for page in pages:
+            for obj in page.get("Contents", []):
+                key = obj["Key"]
+                if key not in loaded and key.endswith(".json"):
+                    process_and_insert(load_json_from_s3(key)["rows"], key)
 
-    all_data = []
-    
-    ar_key = get_latest_processed("processed/arabic/")
-    if ar_key:
-        logger.info(f"Loading Arabic: {ar_key}")
-        all_data.extend(load_json_from_s3(ar_key))
-
-    eng_key = get_latest_processed("processed/english/")
-    if eng_key:
-        logger.info(f"Loading English: {eng_key}")
-        all_data.extend(load_json_from_s3(eng_key))
-
-    if not all_data:
-        logger.info("No data found.")
-        return
-
-    process_and_insert(all_data)
-    logger.info("ETL Finished.")
 
 if __name__ == "__main__":
     run_etl()

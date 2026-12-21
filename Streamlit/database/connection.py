@@ -1,6 +1,7 @@
 """
 Database connection and query execution
 """
+import os
 import logging
 import streamlit as st
 import pandas as pd
@@ -17,11 +18,15 @@ def get_engine():
         return None
     
     try:
+        options = {"sslmode":"require", "connect_timeout":3}
+        if os.environ.get("SANDBOX_HOSTS"):
+            options["host"] = os.environ["SANDBOX_HOSTS"]
+            options["target_session_attrs"] = "any"
         engine = create_engine(
             Config.get_db_url(),
             pool_pre_ping=True,
-            pool_size=5,
-            max_overflow=5
+            pool_size=3,
+            max_overflow=2, connect_args=options
         )
         logger.info("Database engine created successfully")
         return engine
@@ -42,7 +47,9 @@ def safe_read_sql(query, params=None):
             df = pd.read_sql(text(query), conn, params=params)
         return df
     except Exception as e:
-        logger.exception("SQL error: %s", e)
+        logger.error("News query failed")
+        st.error("News is temporarily unavailable.")
+        st.stop()
         return pd.DataFrame()
 
 
@@ -82,13 +89,7 @@ def get_metadata():
     """Fetch distinct sources, categories, and languages"""
     table, _ = detect_table()
     if table is None:
-        # Return demo metadata
-        return {
-            "sources": ["Al-Ahram", "Egypt Today", "Daily News Egypt", "Ahram Online"],
-            "categories": ["Economy", "Politics", "Technology", "Culture"],
-            "languages": ["ar", "en"]
-        }
-    
+        return {"sources": [], "categories": [], "languages": []}
     try:
         meta_sql = f"SELECT DISTINCT source, category, language FROM {table} LIMIT 5000"
         meta_df = safe_read_sql(meta_sql)

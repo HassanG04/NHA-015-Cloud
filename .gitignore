@@ -1,0 +1,13 @@
+.tools/
+**/.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+.env*
+__pycache__/
+*.pem
+*.log
+*.tfvars.json
+ops/lab.json
+infra/backend.generated.tf
+Mokhber-AWS.zip

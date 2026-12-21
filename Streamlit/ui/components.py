@@ -2,6 +2,7 @@
 Reusable UI components for Mokhber Intelligence Platform
 """
 import html
+import os
 import streamlit as st
 from utils.text_utils import is_rtl_text, highlight_text
 from utils.theme_utils import theme_manager
@@ -10,7 +11,7 @@ def render_theme_toggle():
     """Render the theme toggle button"""
     is_dark = theme_manager.is_dark_mode()
     btn_label = "☀️ Switch to Daylight" if is_dark else "🌑 Switch to Midnight"
-    if st.button(btn_label, use_container_width=True):
+    if st.button(btn_label, width="stretch"):
         theme_manager.change_theme()
         st.rerun()
     st.markdown("---")
@@ -80,20 +81,22 @@ def render_sidebar(metadata):
         with st.expander("🌐 Languages", expanded=False):
             sel_langs = st.multiselect("Select languages", options=langs, key="languages")
         
-        with st.expander("😊 Sentiment", expanded=False):
-            sel_sents = st.multiselect(
-                "Select sentiments",
-                options=["positive", "neutral", "negative"],
-                key="sentiments"
-            )
+        sel_sents = []
+        if not os.getenv("SANDBOX_HOSTS"):
+            with st.expander("😊 Sentiment", expanded=False):
+                sel_sents = st.multiselect(
+                    "Select sentiments",
+                    options=["positive", "neutral", "negative"],
+                    key="sentiments"
+                )
         
         st.divider()
         
-        if st.button("🔄 Refresh Data", use_container_width=True):
+        if st.button("🔄 Refresh Data", width="stretch"):
             st.cache_data.clear()
             st.rerun()
         
-        if st.button("🗑️ Clear Filters", use_container_width=True):
+        if st.button("🗑️ Clear Filters", width="stretch"):
             st.session_state.clear()
             st.rerun()
     
@@ -159,7 +162,9 @@ def render_news_card(row, highlight_term=None):
         img_url = None
     
     fallback_img = "https://placehold.co/150x100/2D3748/A0AEC0?text=No+Image"
-    display_img = img_url if img_url and len(img_url) > 5 else fallback_img
+    display_img = html.escape(img_url) if img_url and img_url.startswith(("http://", "https://")) else fallback_img
+    if not str(url).startswith(("http://","https://")):
+        url = "#"
 
     badge_sent = "badge-neutral"
     sent_icon = "😐"
@@ -180,26 +185,23 @@ def render_news_card(row, highlight_term=None):
         title = html.escape(title)
         summary = html.escape(summary)
     
+    score = "" if sent == "unscored" else f'<span class="badge {badge_sent}">{sent_icon} {html.escape(sent.title())}</span>'
+    thumbnail = (f'<div class="news-img-container"><img src="{display_img}" class="news-img" loading="lazy" alt="News Image"></div>'
+                 if img_url else "")
     html_block = f"""
 <div class="news-card {dir_cls}">
   <div class="news-content">
     <div class="news-meta">
       <span class="badge badge-source">📰 {html.escape(src)}</span>
       <span class="badge badge-category">🏷️ {html.escape(cat)}</span>
-      <span class="badge {badge_sent}">{sent_icon} {sent.title()}</span>
-      <span class="badge-time">🕐 {display}</span>
+      {score}
+      <span class="badge-time">🕐 {html.escape(str(display))}</span>
     </div>
-    <a class="news-title" href="{html.escape(str(url))}" target="_blank">{title}</a>
+    <a class="news-title" href="{html.escape(str(url))}" target="_blank" rel="noopener noreferrer">{title}</a>
     <div class="news-summary">{summary}</div>
   </div>
   
-  <div class="news-img-container" style="display: block;">
-     <img src="{display_img}" 
-          class="news-img" 
-          loading="lazy" 
-          onerror="this.onerror=null;this.src='{fallback_img}';"
-          alt="News Image">
-  </div>
+  {thumbnail}
 </div>
 """
     st.markdown(html_block, unsafe_allow_html=True)

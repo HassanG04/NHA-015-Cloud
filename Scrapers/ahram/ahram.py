@@ -1,4 +1,5 @@
 import os
+import uuid
 import re
 import time
 import json
@@ -65,31 +66,25 @@ COOKIE_JUNK_STARTERS = [
 def init_s3_client():
     return boto3.client("s3", region_name=AWS_REGION)
 
-def load_seen_links_from_s3(s3_client) -> Set[str]:
+def load_seen_links(s3):
     try:
-        resp = s3_client.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY)
-        data = json.loads(resp["Body"].read().decode("utf-8"))
-        logger.info(f"Loaded {len(data)} seen links from S3")
-        return set(data)
-    except Exception:
-        return set()
+        obj = s3.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY)
+        return set(json.loads(obj["Body"].read())), {"IfMatch": obj["ETag"]}
+    except s3.exceptions.NoSuchKey:
+        return set(), {"IfNoneMatch": "*"}
 
-def save_seen_links_to_s3(s3_client, seen_links: Set[str]):
-    try:
-        s3_client.put_object(
-            Bucket=AWS_BUCKET_NAME,
-            Key=S3_SEEN_LINKS_KEY,
-            Body=json.dumps(list(seen_links), ensure_ascii=False, indent=2),
-            ContentType="application/json"
-        )
-    except Exception as e:
-        logger.error(f"Failed to save seen links: {e}")
+
+def save_seen_links(s3, seen, write_guard):
+    # Never overwrite another run's progress if a collector overlaps this one.
+    s3.put_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY, **write_guard,
+                  Body=json.dumps(sorted(seen)).encode(), ContentType="application/json")
+
 
 def upload_articles_to_s3(s3_client, articles: List[dict]) -> bool:
     if not articles:
         return True
     ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    key = f"{S3_PREFIX}ahram_{ts}.json"
+    key = f"{S3_PREFIX}ahram_{ts}_{uuid.uuid4().hex}.json"
     try:
         s3_client.put_object(
             Bucket=AWS_BUCKET_NAME,
@@ -351,7 +346,7 @@ def scrape_section_maincards(driver, section_name: str, section_url: str, seen_l
 def main():
     logger.info("Ahram scraper starting...")
     s3 = init_s3_client()
-    seen_links = load_seen_links_from_s3(s3)
+    seen_links, write_guard = load_seen_links(s3)
     driver = init_driver()
     all_articles = []
     try:
@@ -365,10 +360,10 @@ def main():
     if all_articles:
         ok = upload_articles_to_s3(s3, all_articles)
         if ok:
-            save_seen_links_to_s3(s3, seen_links)
+            save_seen_links(s3, seen_links, write_guard)
             logger.info("Ahram pipeline completed and seen_links updated")
         else:
-            logger.error("Upload failed; seen_links NOT updated")
+            raise RuntimeError("Upload failed; seen_links NOT updated")
     else:
         logger.info("No new Ahram articles collected this run")
 

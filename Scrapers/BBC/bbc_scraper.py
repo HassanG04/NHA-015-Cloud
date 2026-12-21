@@ -6,6 +6,7 @@ import boto3
 import logging
 from dotenv import load_dotenv
 import os
+import uuid
 import time
 
 # ---------------- LOGGING CONFIG ----------------
@@ -49,27 +50,16 @@ def init_s3():
 def load_seen_links(s3):
     try:
         obj = s3.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY)
-        data = json.loads(obj["Body"].read().decode())
-        logger.info(f"Loaded {len(data)} seen links from S3.")
-        return set(data)
+        return set(json.loads(obj["Body"].read())), {"IfMatch": obj["ETag"]}
     except s3.exceptions.NoSuchKey:
-        logger.info("No previous seen links found. Starting fresh.")
-        return set()
-    except Exception as e:
-        logger.warning(f"Could not load seen links: {e}")
-        return set()
+        return set(), {"IfNoneMatch": "*"}
 
-def save_seen_links(s3, seen):
-    try:
-        s3.put_object(
-            Bucket=AWS_BUCKET_NAME,
-            Key=S3_SEEN_LINKS_KEY,
-            Body=json.dumps(list(seen)),
-            ContentType="application/json"
-        )
-        logger.info(f"Updated seen_links.json ({len(seen)} total).")
-    except Exception as e:
-        logger.error(f"Failed to save seen links: {e}")
+
+def save_seen_links(s3, seen, write_guard):
+    # Never overwrite another run's progress if a collector overlaps this one.
+    s3.put_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_LINKS_KEY, **write_guard,
+                  Body=json.dumps(sorted(seen)).encode(), ContentType="application/json")
+
 
 def upload_to_s3(s3, data, key):
     try:
@@ -82,6 +72,7 @@ def upload_to_s3(s3, data, key):
         logger.info(f"Successfully uploaded {len(data)} articles to {key}")
     except Exception as e:
         logger.error(f"S3 Upload failed: {e}")
+        raise
 
 # ---------------- HELPERS ----------------
 def get_amp_url(url: str) -> str:
@@ -183,7 +174,7 @@ def main():
     logger.info("Starting BBC AMP scraper...")
 
     s3 = init_s3()
-    seen_links = load_seen_links(s3)
+    seen_links, write_guard = load_seen_links(s3)
 
     articles = scrape_bbc_amp(seen_links)
 
@@ -192,10 +183,10 @@ def main():
         return
 
     timestamp = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    s3_key = f"{S3_PREFIX}bbc_{timestamp}.json"
+    s3_key = f"{S3_PREFIX}bbc_{timestamp}_{uuid.uuid4().hex}.json"
 
     upload_to_s3(s3, articles, s3_key)
-    save_seen_links(s3, seen_links)
+    save_seen_links(s3, seen_links, write_guard)
 
     logger.info("Pipeline finished successfully.")
 

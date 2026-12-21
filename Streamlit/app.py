@@ -2,6 +2,7 @@
 Mokhber Intelligence Platform - Main Application
 Entry point for Streamlit app
 """
+import os
 import logging
 import streamlit as st
 from utils.theme_utils import theme_manager
@@ -22,7 +23,7 @@ from database.queries import fetch_headlines, apply_filters
 
 # Import utilities
 from utils.data_processing import (
-    generate_demo_data, 
+
     calculate_sentiment_metrics,
     enrich_dataframe_for_analysis
 )
@@ -77,26 +78,24 @@ def main():
     # Fetch data
     if db_connected:
         df = fetch_headlines(table, cols, start_days=days_back, limit=Config.MAX_QUERY_LIMIT, search=search_q)
-        if filters:
+        if filters and not df.empty:
             df = apply_filters(df, filters)
     else:
-        logger.warning("Database not connected, using demo data")
-        df = generate_demo_data()
-        
-        # Apply filters to demo data
-        if filters:
-            df = apply_filters(df, filters)
-        
-        # Apply search to demo data
-        if search_q:
-            mask = df['title'].str.contains(search_q, case=False, na=False) | \
-                   df['summary'].str.contains(search_q, case=False, na=False)
-            df = df[mask]
-    
+        st.error("News is temporarily unavailable. Please retry shortly.")
+        st.stop()
+
     # Show active filters
     if filters:
         render_filter_summary(filters)
     
+    if os.environ.get("SANDBOX_HOSTS"):
+        st.info("Cloud Foundations demo · live RSS headlines · refresh every 15 minutes. AI scoring and dataset downloads are disabled.")
+        render_live_feed(df, display_limit, search_q)
+        if not df.empty:
+            st.subheader("Articles by source")
+            st.bar_chart(df["source"].value_counts())
+        return
+
     # Calculate metrics
     metrics = calculate_sentiment_metrics(df)
     sources_count = df['source'].nunique() if 'source' in df.columns else 0

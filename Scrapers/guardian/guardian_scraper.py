@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 import os
+import uuid
 
 # Load .env
 load_dotenv()
@@ -186,7 +187,7 @@ def dedupe_by_url(articles):
 def save_to_s3(data):
     # timezone-aware UTC timestamp for filename
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    key = f"{S3_PATH}theguardian_{timestamp}.json"
+    key = f"{S3_PATH}theguardian_{timestamp}_{uuid.uuid4().hex}.json"
 
     s3.put_object(
         Bucket=AWS_BUCKET_NAME,

@@ -1,4 +1,5 @@
 import os
+import uuid
 import re
 import time
 import json
@@ -123,37 +124,26 @@ def generate_summary(text: str, max_sentences: int = 3) -> str:
 def init_s3_client():
     return boto3.client("s3", region_name=AWS_REGION)
 
-def load_seen_links_from_s3(s3_client) -> Set[str]:
+def load_seen_links(s3):
     try:
-        resp = s3_client.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_KEY)
-        data = json.loads(resp["Body"].read().decode("utf-8"))
-        logger.info(f"Loaded {len(data)} seen links from S3")
-        return set(data)
-    except s3_client.exceptions.NoSuchKey:
-        logger.info("No previous seen_links.json found (first run)")
-        return set()
-    except Exception as e:
-        logger.warning(f"Failed to load seen links from S3: {e}")
-        return set()
+        obj = s3.get_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_KEY)
+        return set(json.loads(obj["Body"].read())), {"IfMatch": obj["ETag"]}
+    except s3.exceptions.NoSuchKey:
+        return set(), {"IfNoneMatch": "*"}
 
-def save_seen_links_to_s3(s3_client, seen_links: Set[str]):
-    try:
-        s3_client.put_object(
-            Bucket=AWS_BUCKET_NAME,
-            Key=S3_SEEN_KEY,
-            Body=json.dumps(list(seen_links), ensure_ascii=False, indent=2),
-            ContentType="application/json"
-        )
-        logger.info(f"Saved {len(seen_links)} seen links to S3")
-    except Exception as e:
-        logger.error(f"Failed to save seen links: {e}")
+
+def save_seen_links(s3, seen, write_guard):
+    # Never overwrite another run's progress if a collector overlaps this one.
+    s3.put_object(Bucket=AWS_BUCKET_NAME, Key=S3_SEEN_KEY, **write_guard,
+                  Body=json.dumps(sorted(seen)).encode(), ContentType="application/json")
+
 
 def upload_articles_to_s3(s3_client, articles: List[dict]) -> bool:
     if not articles:
         logger.info("No articles to upload")
         return True
     ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    key = f"{OUTPUT_PREFIX}gomhuria_{ts}.json"
+    key = f"{OUTPUT_PREFIX}gomhuria_{ts}_{uuid.uuid4().hex}.json"
     try:
         s3_client.put_object(
             Bucket=AWS_BUCKET_NAME,
@@ -433,7 +423,7 @@ def scrape_section(driver, section_name: str, section_url_template: str, seen_li
 def main():
     logger.info("Gomhuria scraper starting")
     s3 = init_s3_client()
-    seen_links = load_seen_links_from_s3(s3)
+    seen_links, write_guard = load_seen_links(s3)
     driver = init_driver()
     all_articles = []
     try:
@@ -458,10 +448,10 @@ def main():
     if all_articles:
         ok = upload_articles_to_s3(s3, all_articles)
         if ok:
-            save_seen_links_to_s3(s3, seen_links)
+            save_seen_links(s3, seen_links, write_guard)
             logger.info("Gomhuria pipeline completed and seen_links updated")
         else:
-            logger.error("Upload failed; seen_links NOT updated")
+            raise RuntimeError("Upload failed; seen_links NOT updated")
     else:
         logger.info("No new articles collected this run")
 

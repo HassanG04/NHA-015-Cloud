@@ -84,6 +84,10 @@ def render_analytics(viz_df, metrics):
     
     
     
+    if viz_df.empty:
+        st.info("No articles match this selection yet.")
+        return
+
     pos_highlights = get_semantic_highlights(viz_df[viz_df['sentiment_lower'] == 'positive'])
     neg_highlights = get_semantic_highlights(viz_df[viz_df['sentiment_lower'] == 'negative'])
 
@@ -165,11 +169,11 @@ def render_timeseries_section(viz_df):
     with c1:
         st.markdown("**📈 Volume & Sentiment Timeline**")
         fig = create_volume_sentiment_timeline(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with c2:
         st.markdown("**🎭 Sentiment Share**")
         fig = create_sentiment_pie_chart(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 def render_deep_sentiment_section(viz_df):
@@ -178,11 +182,11 @@ def render_deep_sentiment_section(viz_df):
     with ds_c1:
         st.markdown("**🌡️ Sentiment Heatmap (Category vs. Sentiment)**")
         fig = create_sentiment_heatmap(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with ds_c2:
         st.markdown("**⏰ Hourly Sentiment Rhythm**")
         fig = create_hourly_sentiment_chart(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     st.divider()
     render_sentiment_extremes(viz_df)
 
@@ -224,7 +228,7 @@ def render_sentiment_extremes(viz_df):
 def render_category_trends_section(viz_df):
     st.markdown("#### 📈 Category Trends Evolution")
     fig = create_category_trend_chart(viz_df, top_n=5)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 def render_distribution_section(viz_df):
@@ -232,11 +236,11 @@ def render_distribution_section(viz_df):
     with c3:
         st.markdown("**📰 Top Sources**")
         fig = create_top_sources_bar(viz_df, top_n=10)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with c4:
         st.markdown("**🏷️ Top Categories**")
         fig = create_category_pie_chart(viz_df, top_n=10)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 def render_content_intelligence_section(viz_df, pos_highlights, neg_highlights):
@@ -251,7 +255,7 @@ def render_content_intelligence_section(viz_df, pos_highlights, neg_highlights):
         df_bigrams = get_top_bigrams(titles_list, top_n=15)
         if not df_bigrams.empty:
             fig = create_bigrams_bar_chart(df_bigrams)
-            if fig: st.plotly_chart(fig, use_container_width=True)
+            if fig: st.plotly_chart(fig, width="stretch")
         else:
             st.info("Not enough data for bigram analysis.")
     
@@ -270,6 +274,8 @@ def render_sentiment_highlights_cards(pos_arts, neg_arts):
             for _, r in pos_arts.iterrows():
                 title = html.escape(str(r.get('title', 'No Title'))[:100])
                 url = html.escape(str(r.get('url', '#')))
+                if not url.startswith(('https://', 'http://')):
+                    url = '#'
                 source = html.escape(str(r.get('source', 'Unknown')))
                 date_display = r.get('published_display', '')
 
@@ -293,6 +299,8 @@ def render_sentiment_highlights_cards(pos_arts, neg_arts):
             for _, r in neg_arts.iterrows():
                 title = html.escape(str(r.get('title', 'No Title'))[:100])
                 url = html.escape(str(r.get('url', '#')))
+                if not url.startswith(('https://', 'http://')):
+                    url = '#'
                 source = html.escape(str(r.get('source', 'Unknown')))
                 date_display = r.get('published_display', '')
 
@@ -317,8 +325,8 @@ def render_WeekdayVolume_section(viz_df):
     with wd_c1:
         st.markdown("**Publishing Volume by Weekday**")
         fig = create_weekday_volume_chart(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with wd_c2:
         st.markdown("**Weekend vs. Weekday Activity**")
         fig = create_weekend_pie_chart(viz_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")

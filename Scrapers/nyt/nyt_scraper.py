@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 import os
+import uuid
 
 # --------------------------
 # LOGGING CONFIG
@@ -138,7 +139,7 @@ def save_to_s3(data):
         return None
         
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    key = f"{S3_PATH}nyt_{timestamp}.json"
+    key = f"{S3_PATH}nyt_{timestamp}_{uuid.uuid4().hex}.json"
 
     try:
         s3.put_object(
@@ -150,8 +151,7 @@ def save_to_s3(data):
         logger.info(f"Successfully uploaded to {key}")
         return key
     except Exception as e:
-        logger.error(f"S3 Upload Failed: {e}")
-        return None
+        raise RuntimeError("S3 Upload failed") from e
 
 
 # ---------------------------
