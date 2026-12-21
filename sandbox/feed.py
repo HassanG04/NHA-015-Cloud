@@ -1,8 +1,9 @@
-"""Session-only ingestion of public RSS metadata. No publisher API keys required."""
+"""Collect public headlines and links, then publish a normalized metadata index."""
 import datetime as dt
 import email.utils
 import json
 import os
+from urllib.parse import urlsplit
 import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -13,26 +14,59 @@ def sql(statement, data=None):
                           input=data, text=True, stdout=subprocess.PIPE,check=True).stdout.strip()
 
 
+INDEX = {"Ahram":"gate.ahram.org.eg", "GomhuriaOnline":"gomhuriaonline.com", "youm7":"youm7.com"}
+
+
+def publisher_matches(item, domain):
+    element = item.find("source")
+    host = urlsplit(element.get("url","")).hostname if element is not None else None
+    return host in {domain,"www."+domain}
+
+
 def collect():
     now=dt.datetime.now(dt.timezone.utc)
     rows=[]
-    for source,lang,url in [
+    feeds=[
         ("bbc","en","https://feeds.bbci.co.uk/news/world/rss.xml"),
         ("bbc","ar","https://feeds.bbci.co.uk/arabic/rss.xml"),
-        ("theguardian","en","https://www.theguardian.com/world/rss")]:
+        ("nytimes","en","https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+        ("theguardian","en","https://www.theguardian.com/world/rss")]
+    for name,domain in INDEX.items():
+        feeds.append((name,"ar","https://news.google.com/rss/search?q=site%3A"+domain+"&hl=ar&gl=EG&ceid=EG:ar"))
+    for source,lang,url in feeds:
         try:
             with urllib.request.urlopen(url,timeout=12) as r:
                 articles=ET.fromstring(r.read(2000000)).findall("./channel/item")
-            for item in articles[:20]:
+            count=0
+            for item in articles:
+                if count>=20:
+                    break
+                if source in INDEX and not publisher_matches(item,INDEX[source]):
+                    continue
                 title,link=item.findtext("title"),item.findtext("link")
                 if not title or not link or not link.startswith("https://"):
                     continue
-                stamp=email.utils.parsedate_to_datetime(item.findtext("pubDate")).isoformat()
-                rows.append(dict(title=title,url=link,source=source,language=lang,category="World",
+                if source in INDEX and urlsplit(link).hostname!="news.google.com":
+                    continue
+                count+=1
+                try:
+                    stamp=email.utils.parsedate_to_datetime(item.findtext("pubDate")).isoformat()
+                except (ValueError,TypeError,AttributeError):
+                    stamp=""
+                rows.append(dict(title=title,url=link,source=source,language=lang,category="General" if source in INDEX else "World",
                                  published_date=stamp,scraped_at=now.isoformat(),sentiment="Unscored"))
         except Exception as error:
             print(source,lang,type(error).__name__,flush=True)
-    return rows
+    return list({row["url"]:row for row in rows}.values())
+
+
+def publish():
+    data=sql("SELECT coalesce(json_agg(t),'[]') FROM (SELECT source,language,category,published_date,"
+             "url,sentiment,scraped_at FROM news ORDER BY inserted_at DESC,id DESC LIMIT 250) t")
+    if not json.loads(data):
+        raise RuntimeError("Refusing to publish an empty index")
+    subprocess.run(["aws","s3","cp","-","s3://"+os.environ["BUCKET"]+"/processed/latest.json",
+                    "--content-type","application/json","--only-show-errors"],input=data.encode(),check=True)
 
 
 if __name__=="__main__":
@@ -53,5 +87,6 @@ if __name__=="__main__":
     sql("BEGIN; CREATE TEMP TABLE stage (LIKE news INCLUDING DEFAULTS); "
         f"COPY stage({fields}) FROM STDIN CSV; "
         f"INSERT INTO news({fields}) SELECT {fields} FROM stage ON CONFLICT(url) DO NOTHING; COMMIT;",buf.getvalue())
-    print(len(rows),location)
+    publish()
+    print(len(rows), "processed", sorted({r["source"] for r in rows}))
 

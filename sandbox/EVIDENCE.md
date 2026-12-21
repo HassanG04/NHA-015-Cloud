@@ -17,7 +17,7 @@ CloudFormation reached UPDATE_COMPLETE. The CloudShell copy of the release passe
 
 ## Live requests and storage
 
-- The public load balancer returned HTTP 200 and `ok` on `/_stcore/health` from CloudShell. A WebSocket session through the load balancer completed with **50 headline cards from 59 in the default date filter**. Streamlit AppTest on each original server independently returned the same caption with no error or exception. The in-app browser blocked the HTTP preview, so visual inspection of the public page remains unverified.
+- The public load balancer returned HTTP 200 and `ok` on `/_stcore/health` from CloudShell. A WebSocket session through the load balancer completed with **50 headline cards from 59 in the default date filter**. Streamlit AppTest on each original server independently returned the same caption with no error or exception. The browser initially blocked the HTTP preview. The later HTTPS browser test is documented below.
 - The first ingestion stored 60 distinct rows, split evenly between BBC English, BBC Arabic and Guardian English. PostgreSQL showed 60 rows on each node. The timer displayed 11:00:36 UTC and 11:15:36 UTC as consecutive scheduled times.
 - S3 contained `raw/feeds/20261221T110040Z.json` at 26,762 bytes. AWS returned true for all four bucket public access blocks. Session cleanup also removes this bucket.
 
@@ -37,7 +37,7 @@ streaming|sync
 SYNCHRONOUS REPLICATION RESTORED
 ```
 
-The Boolean is PostgreSQL's recovery state. True indicates the standby. The proof row and news count survived the service outage. This exercise tested automatic read fallback and resynchronization. Permanent writer loss requires manual promotion after fencing. Full-zone failure and automatic write failover were not tested.
+The Boolean is PostgreSQL's recovery state. True indicates the standby. The proof row and news count survived the service outage. This exercise tested automatic read fallback and resynchronization. The later stopped-instance recovery mechanism was tested separately. Full-zone failure and automatic write failover were not tested.
 
 ## Automatic scaling
 
@@ -45,9 +45,28 @@ The web group's minimum, starting desired and maximum capacities were 2, 2 and 4
 
 CloudShell completed 325 requests. At 11:13:07 UTC the high alarm triggered the Traffic policy. Desired capacity rose automatically from 2 to 3. At 11:13:15 UTC EC2 Auto Scaling started the additional instance. No manual capacity change was used.
 
-The third server joined us-east-1b at 10.20.11.203 without a public address. The load balancer reported **three healthy targets**. All three application hosts passed the news query check and the public WebSocket retest rendered 50 cards. The scale-in time was not measured.
+The third server joined us-east-1b at 10.20.11.203 without a public address. The load balancer reported **three healthy targets**. All three application hosts passed the news query check and the public WebSocket retest rendered 50 cards. At 11:30:37 UTC the low traffic alarm lowered the desired capacity from three to two. Both remaining web targets were healthy in separate zones.
 
-## Release checks
+## Original release checks
 
-The release package is `mokhber-lab.tar.gz` with SHA-256 `781af716e9c44d833ca610f043a5cb762aa9d5a8ac3bfc3c79e21feb3787d22e`. Rebuilding changes archive timestamps. The local suite passed 13 tests including sparse-column SQL, file consistency, diagram structure, private networking, storage and scaling policy checks. CloudFormation lint passed for us-east-1.
+The original, pre-upgrade release was `mokhber-lab.tar.gz` with SHA-256 `781af716e9c44d833ca610f043a5cb762aa9d5a8ac3bfc3c79e21feb3787d22e`. Rebuilding changes archive timestamps. The local suite passed 13 tests including sparse-column SQL, file consistency, diagram structure, private networking, storage and scaling policy checks. CloudFormation lint passed for us-east-1.
 
+
+
+## HTTPS and six-publisher upgrade
+
+Both CloudFront stacks reached CREATE_COMPLETE. The browser connected to Streamlit over HTTPS and showed the data library link and 50 of 107 articles within the selected date range. The public ALB origin remains HTTP. No custom domain was used.
+
+The 11:37 UTC import processed 140 items across six publishers. The three Egyptian outlets used Google News RSS with publisher attribution checked against source domains. This verifies headline coverage only. The original Selenium and paid-key scrapers were not run. After URL deduplication and inclusion of earlier imports, both PostgreSQL nodes held 143 records.
+
+| Live check | Result |
+|---|---|
+| Missing membership on CSV, invalid membership on JSON | 403 for each |
+| Anonymous registration, then repeat sign-in | 201 then 200 |
+| Signed-in JSON and CSV | 200 and 143 records each, all six publishers |
+| Browser sign-out | Both download buttons disabled |
+| Writer service stopped, EC2 still running | Application read 143 records on standby |
+| Writer service restarted with S3 ownership guard | 143 records on primary, streaming and synchronous |
+| Standby monitor | Running and declined promotion while the writer instance was running |
+
+A full EC2 stop and promotion was simulated in unit tests only. No live Gemini request was made. The local suite now has 20 passing tests including registration, source checks, simulated scoring and promotion races. The final package also contains the local score import helper. Its SHA-256 is `d1ff182055d962061c8cac529bff07e6db2f122d5e9e9b1c53dd86318643a63a`.

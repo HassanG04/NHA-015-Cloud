@@ -107,10 +107,10 @@ def promote():
     if old["State"]["Name"]!="stopped":
         raise RuntimeError("Fence the former primary first. Do not restart it after promotion.")
     command(p["Standby"],"""set -e
-test "$(runuser -u postgres -- psql -XAt -c "select pg_is_in_recovery() and exists(select 1 from proof where id='mokhber-replicated')")" = t
-runuser -u postgres -- psql -XAt -c 'select pg_promote(true,60)'
-runuser -u postgres -- psql -XAt -c "select pg_is_in_recovery(),id from proof"
-systemctl start news-import.service""")
+systemctl is-active mokhber-recovery.timer
+systemctl start mokhber-recovery.service
+test "$(runuser -u postgres -- psql -XAtc 'select pg_is_in_recovery()')" = f
+echo "Promoted and fenced" """)
 
 if __name__=="__main__":
     {"deploy":deploy,"status":status,"proof":proof,"promote":promote}[sys.argv[1]]()

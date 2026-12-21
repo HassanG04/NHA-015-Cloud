@@ -4,11 +4,11 @@
 
 ![Mokhber in the Cloud Foundations sandbox](architecture/Cloud-Foundations.png)
 
-The sandbox uses EC2 Auto Scaling and a replicated PostgreSQL pair. It collects public RSS headlines in Arabic and English every 15 minutes. The separate [Fargate design](AWS-LAB.md) targets an unrestricted account.
+The sandbox uses EC2 Auto Scaling and a replicated PostgreSQL pair. It collects public Arabic and English headlines from six publishers every 15 minutes. CloudFront serves an HTTPS dashboard and a separate Lambda data library where registered readers can export processed metadata. The separate [Fargate design](AWS-LAB.md) targets an unrestricted account.
 
 ## Original platform
 
-The following project overview describes the original full platform. The temporary classroom deployment omits Gemini scoring, user accounts and dataset exports.
+The following project overview describes the original full platform. The temporary classroom deployment uses session-only membership codes and a local, opt-in Gemini sample. It does not run the full article enrichment pipeline.
 
 <div align="center">
 

@@ -89,7 +89,15 @@ def main():
         render_filter_summary(filters)
     
     if os.environ.get("SANDBOX_HOSTS"):
-        st.info("Cloud Foundations demo · live RSS headlines · refresh every 15 minutes. AI scoring and dataset downloads are disabled.")
+        st.caption("AWS Academy · Updated every 15 minutes · Egyptian headlines via Google News")
+        library = os.getenv("LIBRARY_URL")
+        if library:
+            st.link_button("Register or download the processed dataset", library)
+        if not df.empty:
+            scores = df.loc[df["sentiment"].isin(["Positive","Negative","Neutral"]), "sentiment"]
+            if not scores.empty:
+                st.caption(f"Gemini sentiment · {len(scores)} scored headlines")
+                st.bar_chart(scores.value_counts())
         render_live_feed(df, display_limit, search_q)
         if not df.empty:
             st.subheader("Articles by source")
