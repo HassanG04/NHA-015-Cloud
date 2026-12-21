@@ -1,6 +1,6 @@
 # Mokhber on AWS | Evidence for the live demonstration
 
-See [slides 10–12](../presentation/Mokhber-AWS.pdf#page=10) and the [later zonal drill](ZONE-DRILL.md) for the live automatic promotion, committed write and [full CloudShell transcript](trial-proof.txt). The two service tests below used the original stack. The zonal test used a disposable copy with its own database.
+See [slides 16–18](../presentation/Mokhber-AWS.pdf#page=16) and the [later zonal drill](ZONE-DRILL.md) for the live automatic promotion, committed write and [full CloudShell transcript](trial-proof.txt). The two service tests below used the original stack. The zonal test used a disposable copy with its own database. The [three design scenarios](DESIGN.md#three-failure-scenarios) explain what would happen under different conditions.
 
 **AWS Academy Cloud Foundations · us-east-1 · 21 December 2026 · Times in UTC**
 

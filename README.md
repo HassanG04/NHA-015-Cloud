@@ -2,7 +2,9 @@
 
 **Cloud Foundations sandbox** · [Deployment guide](sandbox/README.md) · [Live test results](sandbox/EVIDENCE.md) · [CloudShell bundle](sandbox/mokhber-lab.tar.gz) · [Editable diagram](architecture/Cloud-Foundations.drawio) · [PDF](architecture/Cloud-Foundations.pdf)
 
-**Architecture presentation** · [View all 14 slides](presentation/Mokhber-AWS.pdf) · [PowerPoint with speaker notes](presentation/Mokhber-AWS.pptx) · [Download the evidence pack](Mokhber-AWS-evidence.zip)
+**Architecture presentation** · [View all 20 slides](presentation/Mokhber-AWS.pdf) · [PowerPoint with speaker notes](presentation/Mokhber-AWS.pptx) · [Download the evidence pack](Mokhber-AWS-evidence.zip)
+
+**[Design decisions and failure analysis](sandbox/DESIGN.md)** covers the service alternatives, three-hour cost model and $100 annual budget. The presentation pairs live results with three modeled scenarios. See [tenfold traffic](presentation/Mokhber-AWS.pdf#page=11), [database disk loss](presentation/Mokhber-AWS.pdf#page=14) and [peak-hour zone loss](presentation/Mokhber-AWS.pdf#page=15).
 
 The [live failover drill](sandbox/ZONE-DRILL.md) isolated all three test subnets in one zone and stopped both test instances there. PostgreSQL promoted the standby automatically after 134 seconds. A fresh session read the new write, and the dashboard rendered 50 headlines before network restoration. This was a controlled simulation on a separate three-instance copy. The [full CloudShell transcript](sandbox/trial-proof.txt) and [original service drills](sandbox/DRILLS.md) document the scope and results.
 

@@ -63,6 +63,27 @@ class CloudFoundations(unittest.TestCase):
         for label in ["25 req/min per host","or 55% CPU","Synchronous","Amazon S3","EC2 Auto Scaling"]:
             self.assertIn(label,[c.get("value") for c in cells])
 
+    def test_diagram_covers_both_zones(self):
+        cells=ET.parse(BASE/"architecture/Cloud-Foundations.drawio").findall(".//mxCell")
+        labels=[c.get("value","") for c in cells]
+        self.assertEqual(labels.count("20 GiB gp2   •   independent root disk"),2)
+        for rule in ("Edge SG   •   public HTTP 80", "Web SG   •   Edge only on 8501", "Db SG   /   Web + Db peers   /   TLS 5432"):
+            self.assertTrue(any(rule in label for label in labels),rule)
+        # Match arrow endpoints to the editable groups so layout changes do not break the test.
+        by_id={c.get("id"):c for c in cells}
+        def bounds(label):
+            group=next(c.get("parent") for c in cells if c.get("value")==label)
+            geom=by_id[group].find("mxGeometry")
+            x,y,w,h=(int(geom.get(k)) for k in ("x","y","width","height"))
+            return lambda p: x<=int(p.get("x"))<=x+w and y<=int(p.get("y"))<=y+h
+        edges=[(c.find(".//mxPoint[@as='sourcePoint']"),c.find(".//mxPoint[@as='targetPoint']"))
+               for c in cells if c.get("edge")=="1"]
+        for zone in "AB":
+            for src,dst in [("EC2 Auto Scaling","Streamlit on EC2  /  "+zone),
+                            ("PostgreSQL 15  /  "+zone,"Amazon EBS  /  "+zone)]:
+                start,end=bounds(src),bounds(dst)
+                self.assertTrue(any(start(a) and end(b) for a,b in edges),(src,dst))
+
     def test_private_compute(self):
         self.assertEqual(6,sum(r["Type"]=="AWS::EC2::Subnet" for r in self.r.values()))
         for zone in "AB":
