@@ -1,0 +1,67 @@
+active
+active
+ 
+streaming|sync
+ 
+t
+ 
+Finished 0 **Showing 50 of 107 articles** cards 50
+ 
+12:12:48 BASELINE two healthy targets, streaming|sync, timer active, stop and ACL dry runs passed
+ 
+trial-before
+ 
+12:12:52 BEFORE marker replicated
+12:12:56 ISOLATED 3/3 trial subnets us-east-1a, stopping both EC2 instances
+12:12:57 OBSERVED running running running targets healthy healthy ownership moved False
+12:13:02 OBSERVED stopping stopping running targets healthy healthy ownership moved False
+12:13:07 OBSERVED stopping stopping running targets healthy healthy ownership moved False
+12:13:12 OBSERVED stopping stopping running targets healthy healthy ownership moved False
+12:13:17 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:22 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:27 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:33 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:38 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:43 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:48 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:53 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:13:59 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:14:04 OBSERVED stopping stopped running targets unused healthy ownership moved False
+12:14:09 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:14 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:19 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:24 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:30 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:35 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:40 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:45 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:50 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:14:55 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:15:00 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:15:06 OBSERVED stopped stopped running targets unused healthy ownership moved False
+12:15:11 OBSERVED stopped stopped running targets unused healthy ownership moved True
+12:15:18 STATE writer A, web A, survivor B ['stopped', 'stopped', 'running']
+f|off|141
+ 
+2026-12-21T12:15:10+0000 ip-10-20-41-10.ec2.internal python3[27544]: standby promoted, rebuild the replica pair
+ 
+2
+ 
+ 
+trial-after
+trial-before
+ 
+12:15:29 COMMITTED on B, both markers verified in a new session
+2026-12-21T12:15:13+0000 ip-10-20-41-10.ec2.internal runuser[27686]: pam_unix(runuser:session): session opened for user postgres(uid=26) by (uid=0)
+2026-12-21T12:15:13+0000 ip-10-20-41-10.ec2.internal runuser[27686]: pam_unix(runuser:session): session closed for user postgres
+2026-12-21T12:15:14+0000 ip-10-20-41-10.ec2.internal python3[27670]: 140 processed ['Ahram', 'GomhuriaOnline', 'bbc', 'nytimes', 'theguardian', 'youm7']
+2026-12-21T12:15:14+0000 ip-10-20-41-10.ec2.internal systemd[1]: news-import.service: Deactivated successfully.
+2026-12-21T12:15:14+0000 ip-10-20-41-10.ec2.internal systemd[1]: Finished news-import.service.
+2026-12-21T12:15:14+0000 ip-10-20-41-10.ec2.internal systemd[1]: news-import.service: Consumed 1.474s CPU time.
+ 
+12:15:31 ALB A and B unused healthy
+Finished 0 **Showing 50 of 108 articles** cards 50
+ 
+12:15:37 FRESH DASHBOARD via drill ALB on attempt 1
+12:15:37 ISOLATION at final check 3 /3 ['stopped', 'stopped', 'running']
+12:15:38 RESTORED 3/3 original subnet ACLs

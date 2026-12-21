@@ -2,3 +2,9 @@
 *.gz binary
 *.png binary
 *.pdf binary
+*.pptx binary
+*.zip binary
+# Keep the archived CloudShell evidence and scripts byte-identical.
+sandbox/trial-proof.txt -text whitespace=-blank-at-eol
+sandbox/zone_trial.py text eol=lf whitespace=-blank-at-eof
+sandbox/zone_proof.py text eol=lf whitespace=-blank-at-eof

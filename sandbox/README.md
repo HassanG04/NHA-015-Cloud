@@ -1,5 +1,9 @@
 # Mokhber on AWS Academy Cloud Foundations
 
+[Presentation PDF](../presentation/Mokhber-AWS.pdf) · [PowerPoint with notes](../presentation/Mokhber-AWS.pptx) · [Service drills](DRILLS.md) · [Zonal drill and automatic promotion](ZONE-DRILL.md) · [Verified log](trial-proof.txt)
+
+Use the [evidence pack](../Mokhber-AWS-evidence.zip) for the extra drill scripts and the original release. The CloudShell deployment archive alone excludes those scripts. Run the zonal drill only in a separate trial directory and stack. The test stops both trial instances in zone A and leaves a single writer in zone B.
+
 [Editable draw.io diagram](../architecture/Cloud-Foundations.drawio) · [Printable PDF](../architecture/Cloud-Foundations.pdf) · [CloudShell package](mokhber-lab.tar.gz) · [Deployment evidence](EVIDENCE.md)
 
 ![Request routing, ingestion, scaling and database recovery](../architecture/Cloud-Foundations.png)

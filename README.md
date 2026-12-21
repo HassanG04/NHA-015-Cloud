@@ -2,6 +2,10 @@
 
 **Cloud Foundations sandbox** · [Deployment guide](sandbox/README.md) · [Live test results](sandbox/EVIDENCE.md) · [CloudShell bundle](sandbox/mokhber-lab.tar.gz) · [Editable diagram](architecture/Cloud-Foundations.drawio) · [PDF](architecture/Cloud-Foundations.pdf)
 
+**Architecture presentation** · [View all 14 slides](presentation/Mokhber-AWS.pdf) · [PowerPoint with speaker notes](presentation/Mokhber-AWS.pptx) · [Download the evidence pack](Mokhber-AWS-evidence.zip)
+
+The [live failover drill](sandbox/ZONE-DRILL.md) isolated all three test subnets in one zone and stopped both test instances there. PostgreSQL promoted the standby automatically after 134 seconds. A fresh session read the new write, and the dashboard rendered 50 headlines before network restoration. This was a controlled simulation on a separate three-instance copy. The [full CloudShell transcript](sandbox/trial-proof.txt) and [original service drills](sandbox/DRILLS.md) document the scope and results.
+
 ![Mokhber in the Cloud Foundations sandbox](architecture/Cloud-Foundations.png)
 
 The sandbox uses EC2 Auto Scaling and a replicated PostgreSQL pair. It collects public Arabic and English headlines from six publishers every 15 minutes. CloudFront serves an HTTPS dashboard and a separate Lambda data library where registered readers can export processed metadata. The separate [Fargate design](AWS-LAB.md) targets an unrestricted account.

@@ -1,5 +1,7 @@
 # Mokhber deployment evidence
 
+**Later live test** — [Zonal isolation and automatic promotion](ZONE-DRILL.md) records a separate three-instance trial. The monitor promoted the standby 134 seconds after isolation. The [CloudShell log](trial-proof.txt) shows both markers, the fresh dashboard response and restoration of the original network ACLs. The earlier sections below describe the original stack.
+
 **21 December 2026 · AWS Academy Cloud Foundations · us-east-1 · mokhber-sandbox**
 
 These observations describe a temporary live session. The [runbook](README.md) reproduces the checks. The [single-page diagram](../architecture/Cloud-Foundations.pdf) shows the deployed topology. No AWS keys or database secrets are needed to read this report.
@@ -37,7 +39,7 @@ streaming|sync
 SYNCHRONOUS REPLICATION RESTORED
 ```
 
-The Boolean is PostgreSQL's recovery state. True indicates the standby. The proof row and news count survived the service outage. This exercise tested automatic read fallback and resynchronization. The later stopped-instance recovery mechanism was tested separately. Full-zone failure and automatic write failover were not tested.
+The Boolean is PostgreSQL's recovery state. True indicates the standby. The proof row and news count survived the service outage. This exercise tested automatic read fallback and resynchronization. The [separate zonal trial](ZONE-DRILL.md) tested writer promotion with both zone A instances stopped and all three trial subnets isolated. A physical zone-wide power interruption remains outside the scope of these tests.
 
 ## Automatic scaling
 
@@ -69,4 +71,4 @@ The 11:37 UTC import processed 140 items across six publishers. The three Egypti
 | Writer service restarted with S3 ownership guard | 143 records on primary, streaming and synchronous |
 | Standby monitor | Running and declined promotion while the writer instance was running |
 
-A full EC2 stop and promotion was simulated in unit tests only. No live Gemini request was made. The local suite now has 20 passing tests including registration, source checks, simulated scoring and promotion races. The final package also contains the local score import helper. Its SHA-256 is `d1ff182055d962061c8cac529bff07e6db2f122d5e9e9b1c53dd86318643a63a`.
+At this stage, unit tests simulated an EC2 stop and promotion. The later trial above exercised that path on live EC2 instances. No live Gemini request was made. The 20 tests at the time of the upgrade covered registration, source checks, simulated scoring and promotion races. The deployment archive also contains the local score import helper. Its SHA-256 is `d1ff182055d962061c8cac529bff07e6db2f122d5e9e9b1c53dd86318643a63a`.
